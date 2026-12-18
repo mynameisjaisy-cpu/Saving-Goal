@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>₱5,000 Savings Goal</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --text:#1d2233; --muted:#6b7280;
+    --accent:#16a34a; --coin:#e3e6ee; --coin-on:#f5b700; --coin-edge:#b7860b;
+    --btn:#1d2233; --btn-text:#ffffff; --bar:#e3e6ee;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1220; --card:#1a1f33; --text:#eef0f7; --muted:#9aa3b8;
+      --accent:#22c55e; --coin:#2a3050; --coin-on:#f5b700; --coin-edge:#b7860b;
+      --btn:#eef0f7; --btn-text:#0f1220; --bar:#2a3050;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh;
+    display:flex; justify-content:center; padding:16px;
+  }
+  .wrap{width:100%; max-width:560px}
+  h1{font-size:1.4rem; margin:8px 0 4px; text-align:center}
+  .sub{text-align:center; color:var(--muted); margin:0 0 16px; font-size:.95rem}
+  .card{background:var(--card); border-radius:16px; padding:18px; box-shadow:0 2px 10px rgba(0,0,0,.06); margin-bottom:14px}
+  .stats{display:grid; grid-template-columns:1fr 1fr; gap:12px; text-align:center}
+  .stat-label{font-size:.8rem; color:var(--muted); text-transform:uppercase; letter-spacing:.04em}
+  .stat-value{font-size:1.35rem; font-weight:700; margin-top:2px}
+  .big{font-size:2.2rem; font-weight:800; text-align:center; margin:6px 0 2px; color:var(--accent)}
+  .bar{height:14px; background:var(--bar); border-radius:99px; overflow:hidden; margin:12px 0 6px}
+  .fill{height:100%; width:0%; background:linear-gradient(90deg,#22c55e,#16a34a); transition:width .35s ease}
+  .pct{text-align:center; color:var(--muted); font-size:.9rem}
+  .message{text-align:center; font-weight:600; margin-top:10px; min-height:1.4em}
+  .grid{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(34px,1fr)); gap:6px;
+  }
+  .coin{
+    aspect-ratio:1; border-radius:50%; border:0; cursor:pointer; padding:0;
+    background:var(--coin); font-size:.6rem; color:var(--muted); font-weight:700;
+    display:flex; align-items:center; justify-content:center; transition:transform .1s;
+  }
+  .coin:active{transform:scale(.9)}
+  .coin.on{background:radial-gradient(circle at 35% 30%,#ffe27a,var(--coin-on) 55%,var(--coin-edge)); color:#5a4300; box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+  .coin:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+  .actions{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px}
+  button.btn{
+    border:0; border-radius:12px; padding:14px; font-size:1rem; font-weight:700; cursor:pointer;
+    background:var(--btn); color:var(--btn-text);
+  }
+  button.btn.secondary{background:transparent; color:var(--text); box-shadow:inset 0 0 0 2px var(--coin)}
+  button.btn.danger{color:#dc2626}
+  button.btn:disabled{opacity:.4; cursor:not-allowed}
+  .hint{text-align:center; color:var(--muted); font-size:.8rem; margin-top:12px}
+  .full{grid-column:1 / -1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>₱5,000 Savings Goal</h1>
+  <p class="sub">250 coins × ₱20 each</p>
+
+  <div class="card">
+    <div class="big" id="saved">₱0</div>
+    <div class="pct" id="pctText">0 of 250 coins · 0%</div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="stats" style="margin-top:14px">
+      <div><div class="stat-label">Coins saved</div><div class="stat-value" id="count">0</div></div>
+      <div><div class="stat-label">Still to save</div><div class="stat-value" id="remaining">₱5,000</div></div>
+    </div>
+    <div class="message" id="message"></div>
+  </div>
+
+  <div class="card">
+    <div class="actions">
+      <button class="btn full" id="addBtn">+ Add ₱20 coin</button>
+      <button class="btn secondary" id="undoBtn">− Undo last</button>
+      <button class="btn secondary danger" id="resetBtn">Reset</button>
+    </div>
+    <div class="hint">Tap any coin to mark it saved or unsaved.</div>
+  </div>
+
+  <div class="card">
+    <div class="grid" id="grid" aria-label="250 coins"></div>
+  </div>
+
+  <div class="hint">Progress is saved in this browser automatically.</div>
+</div>
+
+<script>
+  const TOTAL = 250;
+  const VALUE = 20;
+  const GOAL = TOTAL * VALUE;
+  const KEY = "php5000-savings-goal-v1";
+
+  const peso = n => "₱" + n.toLocaleString("en-PH");
+
+  function load(){
+    try{
+      const data = JSON.parse(localStorage.getItem(KEY));
+      if(Array.isArray(data) && data.length === TOTAL) return data;
+    }catch(e){}
+    return Array(TOTAL).fill(false);
+  }
+
+  let saved = load();
+  const grid = document.getElementById("grid");
+  const coins = [];
+
+  for(let i = 0; i < TOTAL; i++){
+    const b = document.createElement("button");
+    b.className = "coin";
+    b.textContent = i + 1;
+    b.setAttribute("aria-label", `Coin ${i + 1}, ${peso(VALUE)}`);
+    b.addEventListener("click", () => toggle(i));
+    grid.appendChild(b);
+    coins.push(b);
+  }
+
+  function toggle(i){
+    saved[i] = !saved[i];
+    persist();
+    render();
+  }
+
+  function persist(){
+    try{ localStorage.setItem(KEY, JSON.stringify(saved)); }catch(e){}
+  }
+
+  function render(){
+    const count = saved.filter(Boolean).length;
+    const total = count * VALUE;
+    const pct = (count / TOTAL) * 100;
+
+    coins.forEach((b, i) => b.classList.toggle("on", saved[i]));
+    document.getElementById("saved").textContent = peso(total);
+    document.getElementById("count").textContent = count;
+    document.getElementById("remaining").textContent = peso(GOAL - total);
+    document.getElementById("pctText").textContent = `${count} of ${TOTAL} coins · ${pct.toFixed(1)}%`;
+    document.getElementById("fill").style.width = pct + "%";
+    document.getElementById("addBtn").disabled = count === TOTAL;
+    document.getElementById("undoBtn").disabled = count === 0;
+
+    let msg = "Let's start saving! 🪙";
+    if(count === TOTAL) msg = "🎉 Goal reached! ₱5,000 saved!";
+    else if(pct >= 75) msg = "So close! Final stretch 🔥";
+    else if(pct >= 50) msg = "Halfway there! Keep going 💪";
+    else if(pct >= 25) msg = "Great progress! 🌟";
+    else if(count > 0) msg = "Nice start! Every coin counts.";
+    document.getElementById("message").textContent = msg;
+  }
+
+  document.getElementById("addBtn").addEventListener("click", () => {
+    const next = saved.indexOf(false);
+    if(next !== -1){ saved[next] = true; persist(); render(); }
+  });
+
+  document.getElementById("undoBtn").addEventListener("click", () => {
+    for(let i = TOTAL - 1; i >= 0; i--){
+      if(saved[i]){ saved[i] = false; break; }
+    }
+    persist(); render();
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    if(confirm("Reset all progress to ₱0?")){
+      saved = Array(TOTAL).fill(false);
+      persist(); render();
+    }
+  });
+
+  render();
+</script>
+</body>
+</html>
